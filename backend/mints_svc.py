@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from auth import current_user, require_roles
-from db import audit, connect, row_to_dict, rows_to_list, record_change
+from db import audit, connect, row_to_dict, record_change
 from policies import count_official_mints, require_attestation_sealed
 
 router = APIRouter(prefix="/api/xchain/mint-vouchers", tags=["mint-vouchers"])
@@ -25,12 +25,17 @@ class MintBody(BaseModel):
 @router.get("")
 def list_vouchers(user=Depends(current_user)):
     with connect() as conn:
-        return rows_to_list(
-            conn.execute(
-                "SELECT m.*, i.intent_code FROM mint_vouchers m "
-                "JOIN lock_intents i ON i.id=m.intent_id ORDER BY m.id DESC"
-            ).fetchall()
-        )
+        rows = conn.execute(
+            "SELECT m.*, i.intent_code, b.bridge_code, b.status bridge_status FROM mint_vouchers m "
+            "JOIN lock_intents i ON i.id=m.intent_id "
+            "JOIN bridges b ON b.id=i.bridge_id ORDER BY m.id DESC"
+        ).fetchall()
+        out = []
+        for r in rows:
+            data = row_to_dict(r)
+            data["bridge_admission"] = "blocked" if r["bridge_status"] == "closed" else "open"
+            out.append(data)
+        return out
 
 
 @router.get("/{voucher_id}")

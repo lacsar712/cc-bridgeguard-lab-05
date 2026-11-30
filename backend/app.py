@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from attestations_svc import router as attestations_router
 from audit_svc import router as audit_router
 from auth import router as auth_router
+from bridge_off_svc import router as bridge_off_router
 from bridges_svc import router as bridges_router
 from chains_svc import router as chains_router
 from challenges_svc import router as challenges_router
@@ -42,6 +43,7 @@ for r in (
     dashboard_router,
     chains_router,
     bridges_router,
+    bridge_off_router,
     intents_router,
     attestations_router,
     mints_router,

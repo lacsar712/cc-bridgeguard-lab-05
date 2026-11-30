@@ -28,6 +28,8 @@ def dashboard(user=Depends(current_user)):
             "h3_candidates": list(H3_CANDIDATES),
             "chains": c("SELECT COUNT(*) FROM chains"),
             "bridges": c("SELECT COUNT(*) FROM bridges"),
+            "closed_bridges": c("SELECT COUNT(*) FROM bridges WHERE status='closed'"),
+            "bridge_off_rejections": c("SELECT COUNT(*) FROM bridge_off_batches"),
             "lock_intents": c("SELECT COUNT(*) FROM lock_intents"),
             "intents_by_status": intents_by,
             "sealed_witnesses": c("SELECT COUNT(*) FROM attestations WHERE status='sealed'"),

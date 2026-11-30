@@ -7,7 +7,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from auth import current_user, require_roles
-from db import audit, connect, row_to_dict, rows_to_list, record_change
+from bridge_off_svc import guard_bridge_off_intent, intent_admission
+from db import audit, connect, row_to_dict, record_change
 from policies import guard_write_path
 
 router = APIRouter(prefix="/api/xchain/lock-intents", tags=["lock-intents"])
@@ -27,17 +28,27 @@ class IntentBody(BaseModel):
 @router.get("")
 def list_intents(user=Depends(current_user)):
     with connect() as conn:
-        return rows_to_list(
-            conn.execute(
-                "SELECT li.*, b.title bridge_title FROM lock_intents li "
-                "JOIN bridges b ON b.id=li.bridge_id ORDER BY li.id DESC"
-            ).fetchall()
-        )
+        rows = conn.execute(
+            "SELECT li.*, b.title bridge_title, b.status bridge_status FROM lock_intents li "
+            "JOIN bridges b ON b.id=li.bridge_id ORDER BY li.id DESC"
+        ).fetchall()
+        out = []
+        for r in rows:
+            data = row_to_dict(r)
+            data["bridge_accepts_new_intents"] = r["bridge_status"] != "closed"
+            data["intent_admission"] = intent_admission(r["bridge_status"])
+            out.append(data)
+        return out
 
 
 @router.post("")
 def create_intent(body: IntentBody, user=Depends(require_roles("operator", "admin"))):
     with connect() as conn:
+        bridge = conn.execute("SELECT * FROM bridges WHERE id=?", (body.bridge_id,)).fetchone()
+        if not bridge:
+            raise HTTPException(404, "跨链桥不存在")
+        # 甲写口：停用桥新锁定意图整笔拒写，正式意图册禁止增号。
+        guard_bridge_off_intent(conn, bridge, body.intent_code, user["username"])
         if conn.execute("SELECT id FROM lock_intents WHERE intent_code=?", (body.intent_code,)).fetchone():
             raise HTTPException(409, "意图号重复")
         cur = conn.execute(
@@ -78,6 +89,9 @@ def lock_on_origin(intent_id: int, user=Depends(require_roles("operator", "admin
             raise HTTPException(404, "意图不存在")
         if row["status"] != "draft":
             raise HTTPException(409, "仅草案可锁定原链")
+        # 停用桥上的草案不得再挂原链：与新增意图同一甲写口闸。
+        bridge = conn.execute("SELECT * FROM bridges WHERE id=?", (row["bridge_id"],)).fetchone()
+        guard_bridge_off_intent(conn, bridge, row["intent_code"], user["username"])
         conn.execute(
             "UPDATE lock_intents SET status='locked', locked_at=? WHERE id=?",
             (time.time(), intent_id),

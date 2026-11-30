@@ -18,5 +18,15 @@
     "status": "throttled",
     "challenge_hours": 48,
     "note": ""
+  },
+  {
+    "bridge_code": "BRG-L2-05",
+    "title": "L2-05 停用闸案桥",
+    "src_chain_id": 1,
+    "dst_chain_id": 3,
+    "daily_cap_wei": "0",
+    "status": "closed",
+    "challenge_hours": 72,
+    "note": "复现夹具：停用桥停用仍受理新锁定意图（卷宗：桥停用禁止新锁定意图闸案）"
   }
 ]

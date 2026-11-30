@@ -188,6 +188,31 @@ CREATE TABLE IF NOT EXISTS sessions(
   role TEXT NOT NULL,
   created_at REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS bridge_off_batches(
+  id INTEGER PRIMARY KEY,
+  batch_code TEXT UNIQUE NOT NULL,
+  bridge_id INTEGER NOT NULL REFERENCES bridges(id),
+  bridge_code TEXT NOT NULL,
+  intent_code TEXT NOT NULL,
+  actor TEXT NOT NULL,
+  reason TEXT NOT NULL DEFAULT '',
+  created_at REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS bridge_off_contention(
+  id INTEGER PRIMARY KEY,
+  trace_code TEXT UNIQUE NOT NULL,
+  resource_key TEXT NOT NULL,
+  holder TEXT NOT NULL,
+  action TEXT NOT NULL,
+  intent_code TEXT NOT NULL DEFAULT '',
+  reason TEXT NOT NULL DEFAULT '',
+  created_at REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS bridge_off_mutex(
+  resource_key TEXT PRIMARY KEY,
+  holder TEXT NOT NULL,
+  acquired_at REAL NOT NULL
+);
 """
 
 

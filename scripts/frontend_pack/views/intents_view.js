@@ -1,7 +1,7 @@
 const BGIntentsView = {
   props: ["refreshKey"],
   data() {
-    return { summary: null, rows: [], error: '', note: '', filter: '' };
+    return { summary: null, rows: [], bridges: [], error: '', note: '', filter: '' };
   },
   computed: {
     filtered() {
@@ -9,49 +9,66 @@ const BGIntentsView = {
       const f = this.filter.toLowerCase();
       return this.rows.filter(r => JSON.stringify(r).toLowerCase().includes(f));
     },
+    blockedCount() {
+      return this.rows.filter(r => r.intent_admission === 'blocked').length;
+    },
   },
   template: `
     <section class="panel bridge-panel">
       <header class="panel-head">
         <h2>锁定意图</h2>
-        <p class="hint">跨链桥铸赎守卫 · 锁定意图视图</p>
+        <p class="hint">跨链桥铸赎守卫 · 锁定意图册（甲写口：停用桥整笔拒写，正式册禁止增号）</p>
         <input class="filter" v-model="filter" placeholder="筛选关键字…" />
       </header>
-      
+
       <details class="help-block">
-        <summary>守卫台说明 · 锁定意图</summary>
-        <p>本页用于观测跨链铸赎守卫台中的锁定意图数据。正式铸造凭证须先封存见证；赎回册回写须已开挑战期锁；原链释放在挑战满期且赎回册入账后方可执行。</p>
-        <p>影子草案路径仅供题面 H3 切口预留，不计入正式账口径。</p>
-        <ul>
-          <li>域：其它垂类行业 / web3 跨链桥资产铸赎</li>
-          <li>写路径互斥：正式拒写 vs 影子升正（须择一）</li>
-          <li>空桩：终局性预言机桥、合规筛查桥返回 501</li>
-        </ul>
+        <summary>守卫台说明 · 锁定意图受理</summary>
+        <p>锁定意图须挂在可受理的跨链桥上；桥态为停用时，登记新意图整笔拒写，正式意图册禁止增号，并到「跨链桥」页核对桥停用批与意图号对照。</p>
+        <p>停用的桥旁标为「整笔拒写」；开放桥方可登记草案意图。挂起队列（乙写口）当班为空桩，不并入本页。</p>
       </details>
+
       <p v-if="error" class="err">{{ error }}</p>
-      
-        <table class="data-table" v-if="filtered.length">
-          <thead><tr><th>ID</th><th>详情</th><th>状态</th></tr></thead>
-          <tbody>
-            <tr v-for="r in filtered" :key="r.id">
-              <td>{{ r.id }}</td>
-              <td class="mono">{{ JSON.stringify(r).slice(0,120) }}…</td>
-              <td>{{ r.status || r.voucher_kind || '—' }}</td>
-            </tr>
-          </tbody>
-        </table>
-        <p v-else class="hint">暂无记录</p>
+
+      <div class="stat-grid">
+        <div class="stat"><span>意图总数</span><b>{{ rows.length }}</b></div>
+        <div class="stat"><span>停用桥意图</span><b>{{ blockedCount }}</b></div>
+        <div class="stat"><span>可受理桥</span><b>{{ bridges.filter(b => b.accepts_new_intents).length }}</b></div>
+      </div>
+
+      <table class="data-table" v-if="filtered.length">
+        <thead>
+          <tr><th>ID</th><th>意图号</th><th>桥</th><th>状态</th><th>受理口径</th></tr>
+        </thead>
+        <tbody>
+          <tr v-for="r in filtered" :key="r.id">
+            <td>{{ r.id }}</td>
+            <td class="mono">{{ r.intent_code }}</td>
+            <td>{{ r.bridge_title }}</td>
+            <td>{{ r.status }}</td>
+            <td>
+              <span class="badge" :class="r.intent_admission === 'blocked' ? 'stub' : ''">
+                {{ r.intent_admission === 'blocked' ? '停用桥 · 禁止新意图' : '可受理' }}
+              </span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p v-else class="hint">暂无记录</p>
     </section>
   `,
-      data() { return { rows: [], error: '', note: '' }; },
-      async mounted() { await this.reload(); },
-      watch: { refreshKey() { this.reload(); } },
-      methods: {
-        async reload() {
-          try {
-            this.rows = await BridgeAPI.list_intents();
-            this.error = '';
-          } catch (e) { this.error = e.message; }
-        },
-      },
+  async mounted() { await this.reload(); },
+  watch: { refreshKey() { this.reload(); } },
+  methods: {
+    async reload() {
+      try {
+        const [rows, bridges] = await Promise.all([
+          BridgeAPI.list_intents(),
+          BridgeAPI.list_bridges(),
+        ]);
+        this.rows = rows;
+        this.bridges = bridges;
+        this.error = '';
+      } catch (e) { this.error = e.message; }
+    },
+  },
 };
